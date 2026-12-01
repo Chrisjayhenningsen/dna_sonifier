@@ -1,0 +1,1306 @@
+<title>Molsoni Resonator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap">
+<style>
+/* Instrument panel: committed dark world. Left column reads the data, right column dials it, transport pinned low. */
+:root{
+  color-scheme: dark;
+  --panel:#15181c; --panel-2:#1c2026; --panel-3:#23282f;
+  --edge:#2e343c; --edge-hi:#3d454f;
+  --ink:#dfe4ea; --ink-2:#99a3ae; --ink-3:#6b747e;
+  --phos:#ffb347;        /* main partials: amber phosphor */
+  --phos-dim:#6d4c1f;
+  --cyan:#5ad0d8;        /* shimmer layer */
+  --violet:#9d8cf0;      /* biology controls */
+  --reject:#3a4048;
+  --warn:#e8705a;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--panel); color:var(--ink);
+  font-family:var(--sans); font-size:14px; line-height:1.5;
+  padding-block:0 0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
+.wrap{max-width:1180px;margin:0 auto;padding-block:20px 132px}
+
+h1{font-family:var(--cond);font-weight:700;font-size:1.5rem;letter-spacing:.01em;margin:0;text-wrap:balance}
+.sub{color:var(--ink-2);font-size:12.5px;margin:.3rem 0 0}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;
+  border-bottom:1px solid var(--edge);padding-bottom:14px;margin-bottom:18px}
+.calib{font-family:var(--mono);font-size:11.5px;color:var(--ink-3);text-align:right;min-width:0}
+.calib b{color:var(--phos);font-weight:500}
+
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+.card{background:var(--panel-2);border:1px solid var(--edge);border-radius:4px;padding:14px}
+.card h2{font-family:var(--cond);font-weight:600;font-size:12px;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--ink-2);margin:0 0 10px}
+.stack{display:flex;flex-direction:column;gap:18px;min-width:0}
+
+/* textarea on top, mirrored <pre> behind it carrying the highlight; identical metrics keep them aligned */
+.seqwrap{position:relative;height:132px;overflow:auto;background:var(--panel);
+  border:1px solid var(--edge);border-radius:3px}
+.seqwrap.drop{border-color:var(--phos)}
+.seqinner{position:relative;min-height:100%}
+.seqwrap pre.mirror,.seqwrap textarea{
+  margin:0;font-family:var(--mono);font-size:11.5px;line-height:1.55;padding:8px;
+  white-space:pre-wrap;word-break:break-all;overflow-wrap:anywhere;border:0;letter-spacing:0}
+.seqwrap pre.mirror{position:absolute;inset:0;color:transparent;pointer-events:none;overflow:hidden}
+.seqwrap pre.mirror mark{background:rgba(255,179,71,.30);color:transparent;border-radius:2px;
+  box-shadow:0 0 0 1px rgba(255,179,71,.85)}
+.seqwrap textarea{position:relative;display:block;width:100%;height:132px;background:transparent;
+  color:var(--ink);resize:none;overflow:hidden;caret-color:var(--phos)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--phos);outline-offset:1px}
+.seqwrap textarea:focus-visible{outline:2px solid var(--phos);outline-offset:-2px}
+
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seqinfo{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 16px}
+.seqinfo b{color:var(--ink);font-weight:500}
+.seqinfo .bad{color:var(--warn)}
+
+button{font-family:var(--sans);font-size:12.5px;background:var(--panel-3);color:var(--ink);
+  border:1px solid var(--edge-hi);border-radius:3px;padding:6px 11px;cursor:pointer}
+button:hover{background:var(--edge);border-color:var(--ink-3)}
+button.on{background:var(--phos);border-color:var(--phos);color:#20160a;font-weight:600}
+button.bio.on{background:var(--violet);border-color:var(--violet);color:#15122b}
+button.lg{padding:9px 16px;font-size:13.5px}
+.seg{display:inline-flex;border:1px solid var(--edge-hi);border-radius:3px;overflow:hidden}
+.seg button{border:0;border-radius:0;border-right:1px solid var(--edge-hi)}
+.seg button:last-child{border-right:0}
+
+canvas{display:block;width:100%;height:auto;background:var(--panel);border:1px solid var(--edge);border-radius:3px}
+.resrow{display:flex;flex-wrap:wrap;gap:3px;margin-bottom:10px}
+.resrow button{font-family:var(--mono);padding:3px 7px;font-size:12px;min-width:26px}
+.resrow.names button{font-family:var(--sans);font-size:11.5px;padding:3px 8px;min-width:0}
+.nowrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.now{font-family:var(--mono);font-size:12.5px;color:var(--ink-2);flex:1 1 230px;min-width:0;
+  background:var(--panel);border:1px solid var(--edge);border-radius:3px;padding:5px 9px;
+  font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now b{color:var(--phos);font-weight:500}
+.now .rest{color:var(--ink-3);font-style:italic}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-family:var(--mono);font-size:10.5px;color:var(--ink-3);margin-top:8px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:1px;margin-right:5px;vertical-align:1px}
+
+.knob{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:7px 0;border-top:1px solid var(--edge)}
+.knob:first-of-type{border-top:0}
+.knob label{font-size:12.5px;color:var(--ink)}
+.knob .val{font-family:var(--mono);font-size:12px;color:var(--phos);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.knob input[type=range]{grid-column:1/-1;width:100%;margin:2px 0 0;accent-color:var(--phos)}
+.knob .note{grid-column:1/-1;font-family:var(--mono);font-size:10.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.knob.bio .val{color:var(--violet)}
+.knob.bio input[type=range]{accent-color:var(--violet)}
+
+.transport{position:fixed;left:0;right:0;bottom:0;z-index:9;background:var(--panel-2);
+  border-top:1px solid var(--edge-hi);
+  padding-top:11px;
+  padding-bottom:calc(11px + env(safe-area-inset-bottom,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px))}
+.transport .inner{max-width:1180px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.meter{flex:1 1 150px;min-width:120px;height:9px;background:var(--panel);border:1px solid var(--edge);
+  border-radius:3px;overflow:hidden;cursor:pointer}
+.meter i{display:block;height:100%;width:0;background:var(--phos);transition:width .1s linear}
+.meter:focus-visible{outline:2px solid var(--phos);outline-offset:2px}
+.clock{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);font-variant-numeric:tabular-nums;
+  white-space:nowrap}
+.labwrap{display:flex;align-items:center;gap:6px;min-width:0}
+.knob .exbtn{padding:0 6px;font-size:11px;line-height:1.55;border-radius:9px;background:transparent;
+  border:1px solid var(--edge-hi);color:var(--ink-3);flex:0 0 auto}
+.knob .exbtn:hover{color:var(--ink);border-color:var(--ink-3);background:transparent}
+.knob .exbtn.on{background:var(--phos);border-color:var(--phos);color:#20160a}
+.explain{grid-column:1/-1;margin-top:7px;padding:9px 11px;background:var(--panel);
+  border:1px solid var(--edge);border-left:2px solid var(--phos);border-radius:3px;
+  font-size:12px;line-height:1.62;color:var(--ink-2)}
+.explain p{margin:0 0 7px}
+.explain p:last-child{margin:0}
+.explain b{color:var(--ink);font-weight:600}
+.explain em{color:var(--phos);font-style:normal}
+.status{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);min-width:0;flex:1 1 160px}
+
+pre.cmd{font-family:var(--mono);font-size:11px;line-height:1.6;background:var(--panel);border:1px solid var(--edge);
+  border-radius:3px;padding:9px;margin:0;overflow-x:auto;color:var(--ink-2);white-space:pre-wrap;word-break:break-all}
+.cmdfoot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.cmdfoot span{font-family:var(--mono);font-size:10.5px;color:var(--ink-3)}
+.prov{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);line-height:1.6;margin-top:10px}
+.hint{font-size:12px;color:var(--ink-3);margin:8px 0 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+<header>
+  <div style="min-width:0">
+    <h1>Molsoni Resonator</h1>
+    <p class="sub">Dial the artistic layer. The spectra underneath are fixed.</p>
+  </div>
+  <div class="calib" id="calib"></div>
+</header>
+
+<div class="grid">
+  <div class="stack">
+    <div class="card">
+      <h2>Sequence</h2>
+      <div class="seqwrap" id="seqwrap">
+        <div class="seqinner">
+          <pre class="mirror" id="mirror" aria-hidden="true"></pre>
+          <textarea id="seq" spellcheck="false" placeholder="Paste a sequence, drop a file here, or open one below. FASTA or plain ACGT/ACGU."
+            aria-label="DNA sequence, FASTA or plain ACGT"></textarea>
+        </div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="pickFile">Open file…</button>
+        <input type="file" id="file" hidden accept=".txt,.fa,.fasta,.fna,.fsa,.seq,.gb,text/plain">
+        <button id="loadFaah">Sample: FAAH</button>
+        <button id="clearSeq">Clear</button>
+        <div class="seg" role="group" aria-label="Reading frame">
+          <button id="orfOn" class="on">Find ORF</button>
+          <button id="orfOff">From base 1</button>
+        </div>
+      </div>
+      <div class="seqinfo" id="seqinfo"></div>
+    </div>
+
+    <div class="card">
+      <h2>Spectrum — what you are hearing</h2>
+      <div class="nowrow">
+        <div class="now" id="now">—</div>
+        <div class="seg" role="group" aria-label="Residue labels">
+          <button id="labCode" class="on">A–Y</button>
+          <button id="labName">Names</button>
+        </div>
+        <button id="followBtn" class="on">Follow</button>
+      </div>
+      <div class="resrow" id="resrow"></div>
+      <canvas id="spec" width="840" height="300" aria-label="Vibrational spectrum of the selected residue"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--phos)"></i>sounding partial</span>
+        <span><i style="background:var(--cyan)"></i>shimmer (X–H stretch)</span>
+        <span><i style="background:var(--reject)"></i>below threshold</span>
+        <span><i style="background:#333a44"></i>1800–2800 cm⁻¹ desert</span>
+      </div>
+      <div class="prov" id="prov"></div>
+    </div>
+
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h2>Biology</h2>
+      <div data-ex="slot" class="knob bio">
+        <label for="slot">Elongation rate</label>
+        <span class="val" id="slotV"></span>
+        <input type="range" id="slot" min="0.08" max="0.40" step="0.001">
+        <span class="note" id="slotN"></span>
+      </div>
+      <div class="row" style="margin:4px 0 10px">
+        <button class="bio tis" data-s="0.147">Liver 6.8</button>
+        <button class="bio tis" data-s="0.182">Aged liver 5.5</button>
+        <button class="bio tis on" data-s="0.200">Kidney 5.0</button>
+        <button class="bio tis" data-s="0.233">Muscle 4.3</button>
+      </div>
+      <div data-ex="timing" class="knob bio" style="border-top:1px solid var(--edge)">
+        <label>Codon timing</label>
+        <span class="val"></span>
+        <div class="note" style="margin-top:4px">
+          <span class="seg" role="group" aria-label="Codon timing">
+            <button id="tCodon" class="bio on">Per codon</button>
+            <button id="tFixed" class="bio">Uniform</button>
+          </span>
+        </div>
+      </div>
+      <div data-ex="set" class="knob bio">
+        <label>Charged residues</label>
+        <span class="val"></span>
+        <div class="note" style="margin-top:4px">
+          <span class="seg" role="group" aria-label="Residue set">
+            <button id="rNeut" class="bio on">Neutral D/E/K/R</button>
+            <button id="rChar" class="bio">As computed</button>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Resonator</h2>
+      <div data-ex="cyc" class="knob">
+        <label for="cyc">Decay cycles</label>
+        <span class="val" id="cycV"></span>
+        <input type="range" id="cyc" min="100" max="4000" step="25">
+        <span class="note" id="cycN"></span>
+      </div>
+      <div data-ex="t60" class="knob">
+        <label for="t60">T₆₀ ceiling</label>
+        <span class="val" id="t60V"></span>
+        <input type="range" id="t60" min="1" max="24" step="0.5">
+        <span class="note" id="t60N"></span>
+      </div>
+      <div data-ex="coup" class="knob">
+        <label for="coup">Sympathetic gain</label>
+        <span class="val" id="coupV"></span>
+        <input type="range" id="coup" min="0" max="0.6" step="0.01">
+        <span class="note" id="coupN"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Spectrum shaping</h2>
+      <div data-ex="thr" class="knob">
+        <label for="thr">IR threshold</label>
+        <span class="val" id="thrV"></span>
+        <input type="range" id="thr" min="0.002" max="0.20" step="0.002">
+        <span class="note" id="thrN"></span>
+      </div>
+      <div data-ex="gamma" class="knob">
+        <label for="gam">Partial balance</label>
+        <span class="val" id="gamV"></span>
+        <input type="range" id="gam" min="0" max="1" step="0.02">
+        <span class="note" id="gamN"></span>
+      </div>
+      <div data-ex="level" class="knob">
+        <label>Residue level</label>
+        <span class="val" id="lvV"></span>
+        <div class="note" style="margin-top:4px">
+          <span class="seg" role="group" aria-label="Residue level">
+            <button id="lvEq" class="on">Equal</button>
+            <button id="lvAbs">By absorption</button>
+          </span>
+        </div>
+      </div>
+      <div data-ex="shim" class="knob">
+        <label for="shim">Shimmer gain</label>
+        <span class="val" id="shimV"></span>
+        <input type="range" id="shim" min="0" max="1.5" step="0.02">
+        <span class="note" id="shimN"></span>
+      </div>
+      <div data-ex="oct" class="knob">
+        <label for="oct">Transposition</label>
+        <span class="val" id="octV"></span>
+        <input type="range" id="oct" min="32" max="38" step="1">
+        <span class="note" id="octN"></span>
+      </div>
+      <div data-ex="pan" class="knob">
+        <label for="pan">Helix rotation</label>
+        <span class="val" id="panV"></span>
+        <input type="range" id="pan" min="0" max="180" step="1">
+        <span class="note" id="panN"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Audition window</h2>
+      <div class="knob">
+        <label for="win">Residues in loop</label>
+        <span class="val" id="winV"></span>
+        <input type="range" id="win" min="4" max="64" step="1">
+        <span class="note" id="winN"></span>
+      </div>
+      <div class="knob">
+        <label for="off">Start at residue</label>
+        <span class="val" id="offV"></span>
+        <input type="range" id="off" min="1" max="500" step="1">
+        <span class="note">Loop re-renders as you turn any knob.</span>
+      </div>
+      <p class="hint">The loop plays here. Nothing downloads — the panel is for dialling, and the command below reproduces these settings offline at full length.</p>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:18px">
+  <h2>Offline render command</h2>
+  <pre class="cmd" id="cmd"></pre>
+  <div class="cmdfoot">
+    <button id="copyCmd">Copy</button>
+    <span id="copyNote">Dial here, render the long one with render.py.</span>
+  </div>
+</div>
+</div>
+
+<div class="transport">
+  <div class="inner">
+    <button id="play" class="lg">▶ Play loop</button>
+    <button id="renderFull" class="lg">Render whole sequence</button>
+    <button id="exportBtn" class="lg">Export…</button>
+    <button id="reset">Defaults</button>
+    <div class="meter" id="meter" role="slider" tabindex="0" aria-label="Playback position"
+         aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="bar"></i></div>
+    <div class="clock" id="clock">0:00 / 0:00</div>
+    <div class="status" id="status">Ready.</div>
+  </div>
+</div>
+
+<script>
+const SPECTRA = /*__SPECTRA__*/null;
+const FAAH_CDS = /*__CDS__*/"";
+
+/* ---- constants mirrored from molsoni/synth.py and units.py ---- */
+const C_CM_S = 29979245800.0;
+const LN1000 = Math.log(1000);
+const XH_CM1 = 2800.0, MIN_PARTIALS = 6;
+const ATTACK_S = 0.008, BOOST_RAMP_S = 0.005;
+const SYMP_CENTS = 35.0, STILL_RINGING = 1e-3, TAIL_RATIO = 3e-4;
+const SYMP_W = [[1,1.0],[3,0.5],[4,0.7]];
+const BACKBONE_CENTRE = 0.5, DEPTH_MIN = 0.4, LP_FRONT = 18000, LP_BACK = 4000;
+const PEAK_TARGET = Math.pow(10,-1/20);
+const CANON = "ACDEFGHIKLMNPQRSTVWY".split("");
+const NEUTRAL = {D:"D0",E:"E0",K:"K0",R:"R0"};
+/* IUPAC-IUB one-letter code (Dayhoff). Three-letter and full names for the label switch. */
+const NAMES = {
+  A:["Ala","Alanine"],        C:["Cys","Cysteine"],      D:["Asp","Aspartic acid"],
+  E:["Glu","Glutamic acid"],  F:["Phe","Phenylalanine"], G:["Gly","Glycine"],
+  H:["His","Histidine"],      I:["Ile","Isoleucine"],    K:["Lys","Lysine"],
+  L:["Leu","Leucine"],        M:["Met","Methionine"],    N:["Asn","Asparagine"],
+  P:["Pro","Proline"],        Q:["Gln","Glutamine"],     R:["Arg","Arginine"],
+  S:["Ser","Serine"],         T:["Thr","Threonine"],     V:["Val","Valine"],
+  W:["Trp","Tryptophan"],     Y:["Tyr","Tyrosine"]
+};
+
+const DEFAULTS = {slot:0.200, cycles:1500, t60max:4.0, coupling:0.10,
+  threshold:0.03, shimmer:0.5, oct:35, pan:100, timing:"codon",
+  set:"neutral", orf:true, win:24, off:1, gamma:0.5, level:"equal"};
+let P = Object.assign({}, DEFAULTS);
+
+const CODE={TTT:"F",TTC:"F",TTA:"L",TTG:"L",CTT:"L",CTC:"L",CTA:"L",CTG:"L",
+ATT:"I",ATC:"I",ATA:"I",ATG:"M",GTT:"V",GTC:"V",GTA:"V",GTG:"V",
+TCT:"S",TCC:"S",TCA:"S",TCG:"S",CCT:"P",CCC:"P",CCA:"P",CCG:"P",
+ACT:"T",ACC:"T",ACA:"T",ACG:"T",GCT:"A",GCC:"A",GCA:"A",GCG:"A",
+TAT:"Y",TAC:"Y",CAT:"H",CAC:"H",CAA:"Q",CAG:"Q",AAT:"N",AAC:"N",
+AAA:"K",AAG:"K",GAT:"D",GAC:"D",GAA:"E",GAG:"E",TGT:"C",TGC:"C",
+TGG:"W",CGT:"R",CGC:"R",CGA:"R",CGG:"R",AGT:"S",AGC:"S",AGA:"R",AGG:"R",
+GGT:"G",GGC:"G",GGA:"G",GGG:"G"};
+const STOPS={TAA:1,TAG:1,TGA:1};
+const USAGE={TTT:17.6,TCT:15.2,TAT:12.2,TGT:10.6,TTC:20.3,TCC:17.7,TAC:15.3,TGC:12.6,
+TTA:7.7,TCA:12.2,TAA:1.0,TGA:1.6,TTG:12.9,TCG:4.4,TAG:0.8,TGG:13.2,
+CTT:13.2,CCT:17.5,CAT:10.9,CGT:4.5,CTC:19.6,CCC:19.8,CAC:15.1,CGC:10.4,
+CTA:7.2,CCA:16.9,CAA:12.3,CGA:6.2,CTG:39.6,CCG:6.9,CAG:34.2,CGG:11.4,
+ATT:16.0,ACT:13.1,AAT:17.0,AGT:12.1,ATC:20.8,ACC:18.9,AAC:19.1,AGC:19.5,
+ATA:7.5,ACA:15.1,AAA:24.4,AGA:12.2,ATG:22.0,ACG:6.1,AAG:31.9,AGG:12.0,
+GTT:11.0,GCT:18.4,GAT:21.8,GGT:10.8,GTC:14.5,GCC:27.7,GAC:25.1,GGC:22.2,
+GTA:7.1,GCA:15.8,GAA:29.0,GGA:16.5,GTG:28.1,GCG:7.4,GAG:39.6,GGG:16.5};
+const SENSE = Object.keys(USAGE).filter(c=>!STOPS[c]).map(c=>USAGE[c]);
+const MEAN_USAGE = SENSE.reduce((a,b)=>a+b,0)/SENSE.length;
+const LO_R=0.5, HI_R=2.5;
+
+/* ---- sequence ---- */
+function stripFasta(t){return t.split(/\r?\n/).filter(l=>!/^\s*[>;]/.test(l)).join("\n")}
+function cleanSeq(t){return stripFasta(t).replace(/\s+/g,"").toUpperCase().replace(/U/g,"T")}
+function longestOrf(s){
+  let best=null,bl=0;
+  for(let i=0;i+3<=s.length;i++){
+    if(s.substr(i,3)!=="ATG")continue;
+    for(let j=i;j+3<=s.length;j+=3){
+      const c=s.substr(j,3);
+      if(!/^[ACGT]{3}$/.test(c))break;
+      if(STOPS[c]){if(j+3-i>bl){bl=j+3-i;best=[i,j+3]}break}
+    }
+  }
+  return best;
+}
+function codonsOf(s){const o=[];for(let i=0;i+3<=s.length;i+=3)o.push(s.substr(i,3));return o}
+function slotOf(c){ if(STOPS[c])return"REST"; if(!/^[ACGT]{3}$/.test(c))return"REST"; return CODE[c]||"REST" }
+function ratioOf(c){const u=USAGE[c];if(!u)return 1;return Math.min(HI_R,Math.max(LO_R,MEAN_USAGE/u))}
+function durations(cods,slots,mean,timing){
+  if(timing==="fixed")return slots.map(()=>mean);
+  const r=cods.map((c,i)=>slots[i]==="REST"?null:ratioOf(c));
+  const snd=r.filter(v=>v!==null);
+  if(!snd.length)return slots.map(()=>mean);
+  const sc=mean/(snd.reduce((a,b)=>a+b,0)/snd.length);
+  return r.map(v=>v===null?mean:v*sc);
+}
+
+/* clean the sequence AND remember where each kept base sat in the raw text,
+   so the codon being played can be highlighted in the box the user typed into */
+function cleanWithMap(raw){
+  let out="";const map=[];
+  let i=0,atLineStart=true,skipLine=false;
+  while(i<raw.length){
+    const ch=raw[i];
+    if(ch==="\n"){atLineStart=true;skipLine=false;i++;continue}
+    if(atLineStart){
+      let j=i;while(j<raw.length&&(raw[j]===" "||raw[j]==="\t"))j++;
+      skipLine=(raw[j]===">"||raw[j]===";");
+      atLineStart=false;
+    }
+    if(skipLine||/\s/.test(ch)){i++;continue}
+    let c=ch.toUpperCase(); if(c==="U")c="T";
+    out+=c;map.push(i);i++;
+  }
+  return {seq:out,map};
+}
+
+let SEQ={cds:"",slots:[],cods:[],orf:null,full:"",map:[],raw:"",base:0,bad:0,name:""};
+let seqName="sequence.fasta";   /* for the offline command; set when a file is opened */
+function parseSeq(){
+  const raw=document.getElementById("seq").value;
+  const {seq:full,map}=cleanWithMap(raw);
+  let cds=full,orf=null,base=0;
+  if(P.orf){const f=longestOrf(full); if(f){orf=f; cds=full.slice(f[0],f[1]); base=f[0]}}
+  const cods=codonsOf(cds), slots=cods.map(slotOf);
+  SEQ={cds,cods,slots,orf,full,map,raw,base,name:seqName,
+       bad:(full.match(/[^ACGT]/g)||[]).length};
+}
+
+const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+function renderMirror(slotIdx,scroll){
+  const m=document.getElementById("mirror"), raw=SEQ.raw||"";
+  const c0=SEQ.base+slotIdx*3;
+  if(slotIdx==null||slotIdx<0||!SEQ.map.length||c0+2>=SEQ.map.length){
+    m.textContent=raw+"\n"; return;
+  }
+  const a=SEQ.map[c0], b=SEQ.map[c0+2]+1;
+  m.innerHTML=esc(raw.slice(0,a))+'<mark id="hl">'+esc(raw.slice(a,b))+"</mark>"+esc(raw.slice(b))+"\n";
+  if(scroll){
+    const hl=document.getElementById("hl"), w=document.getElementById("seqwrap");
+    if(hl&&w){
+      const want=hl.offsetTop-w.clientHeight/2+hl.offsetHeight/2;
+      w.scrollTop=Math.max(0,Math.min(want,w.scrollHeight-w.clientHeight));
+    }
+  }
+}
+function autoGrow(){
+  const t=document.getElementById("seq");
+  t.style.height="auto";
+  t.style.height=Math.max(132,t.scrollHeight)+"px";
+}
+
+/* ---- physics-side mapping ---- */
+const toHz = cm1 => cm1*C_CM_S/Math.pow(2,P.oct);
+const cents = (a,b) => 1200*Math.log2(a/b);
+function tauOf(f){let t=P.cycles/f; if(P.t60max)t=Math.min(t,P.t60max); return t/LN1000}
+function fileFor(code){ return (P.set==="neutral" && NEUTRAL[code]) ? NEUTRAL[code] : code }
+
+/* Amplitude from IR intensity. The exponent is the timbre control: 0.5 makes
+   acoustic power proportional to absorbed power, 0 makes every surviving
+   partial equal, 1 lets the strongest modes dominate. */
+const partAmp=(ir,mx)=>Math.pow(Math.max(ir,0)/(mx||1), P.gamma);
+
+/* Total IR absorption per residue — a property of the molecule, independent of
+   which partials the threshold happens to keep. */
+const TOTAL_IR={};
+for(const k in SPECTRA.residues)
+  TOTAL_IR[k]=SPECTRA.residues[k].m.reduce((a,x)=>a+(x[0]>0?x[1]:0),0);
+let _scaleSet=null, _scales={};
+function resScale(code){
+  if(P.level!=="absorption")return 1;
+  if(_scaleSet!==P.set){
+    _scaleSet=P.set; _scales={};
+    const keys=CANON.map(fileFor);
+    const mean=keys.reduce((a,k)=>a+(TOTAL_IR[k]||0),0)/keys.length;
+    for(const c of CANON)_scales[c]=Math.sqrt((TOTAL_IR[fileFor(c)]||mean)/mean);
+  }
+  return _scales[code]||1;
+}
+
+function partials(code){
+  const rec=SPECTRA.residues[fileFor(code)];
+  if(!rec)return null;
+  const m=rec.m, maxIr=m.reduce((a,x)=>Math.max(a,x[1]),0)||1;
+  const xh=[],rest=[];
+  for(const x of m)(x[0]>XH_CM1?xh:rest).push(x);
+  const byIr=rest.slice().sort((a,b)=>b[1]-a[1]);
+  let sel=byIr.filter(x=>x[1]>=P.threshold*maxIr);
+  if(sel.length<MIN_PARTIALS)sel=byIr.slice(0,MIN_PARTIALS);
+  return {main:sel, shimmer:xh, rejected:byIr.filter(x=>!sel.includes(x)), maxIr};
+}
+
+function buildVoices(slots,durs){
+  const onsets=[];let acc=0;
+  for(const d of durs){onsets.push(acc);acc+=d}
+  const bySlot=[];
+  for(let i=0;i<slots.length;i++){
+    const s=slots[i];
+    if(s==="REST"){bySlot.push([]);continue}
+    const p=partials(s);
+    if(!p){bySlot.push([]);continue}
+    const th=(i*P.pan)*Math.PI/180, pan=Math.sin(th), dep=Math.cos(th);
+    const rs=resScale(s);
+    const vs=[];
+    for(const [set,g] of [[p.main,1.0],[p.shimmer,P.shimmer]]){
+      for(const md of set){
+        const f=toHz(md[0]); if(!(f>0))continue;
+        const bb=md[2]>=BACKBONE_CENTRE;
+        vs.push({f, amp:g*rs*partAmp(md[1],p.maxIr), tau:tauOf(f), t0:onsets[i],
+                 pan:bb?0:pan, dep:bb?1:dep, boosts:[]});
+      }
+    }
+    bySlot.push(vs);
+  }
+  // sympathetic resonance
+  for(let i=0;i<bySlot.length;i++){
+    const vs=bySlot[i]; if(!vs.length)continue;
+    const t0=vs[0].t0, fs=vs.map(v=>v.f);
+    for(const [off,w] of SYMP_W){
+      const j=i-off; if(j<0||!bySlot[j].length)continue;
+      for(const old of bySlot[j]){
+        if(Math.exp(-(t0-old.t0)/old.tau)<STILL_RINGING)continue;
+        let best=Infinity;
+        for(const f of fs){const c=Math.abs(cents(old.f,f)); if(c<best)best=c}
+        if(best<=SYMP_CENTS)old.boosts.push([t0,1+P.coupling*w]);
+      }
+    }
+  }
+  return {voices:bySlot.flat(), total:acc};
+}
+
+/* ---- synthesis ---- */
+const TS=8192, SINE=new Float32Array(TS+1);
+for(let i=0;i<=TS;i++)SINE[i]=Math.sin(2*Math.PI*i/TS);
+
+function renderVoice(v,sr,L,R,n){
+  const start=Math.round(v.t0*sr); if(start>=n)return;
+  const tail=-v.tau*Math.log(TAIL_RATIO);
+  const end=Math.min(n,start+Math.floor(tail*sr)+1); if(end<=start)return;
+  const dec=Math.exp(-1/(v.tau*sr));
+  const aN=Math.max(1,Math.floor(ATTACK_S*sr)), rN=Math.max(1,Math.floor(BOOST_RAMP_S*sr));
+  const inc=v.f/sr; let ph=0, env=1, scale=1;
+  // depth: one-pole lowpass + level
+  const orbit=v.dep<1;
+  let lvl=1,alpha=1,y=0;
+  if(orbit){
+    lvl=1-(1-DEPTH_MIN)*(1-v.dep)/2;
+    const cut=LP_BACK+(LP_FRONT-LP_BACK)*(v.dep+1)/2;
+    alpha=1-Math.exp(-2*Math.PI*cut/sr);
+  }
+  const lg=Math.cos((v.pan+1)*Math.PI/4), rg=Math.sin((v.pan+1)*Math.PI/4);
+  const bs=v.boosts.map(b=>[Math.round(b[0]*sr)-start,b[1]]).filter(b=>b[0]<end-start);
+  let bi=0, ramp=0, rTarget=1, rFrom=1;
+  for(let k=0,N=end-start;k<N;k++){
+    while(bi<bs.length && k>=bs[bi][0]){rFrom=scale; rTarget=scale*bs[bi][1]; ramp=rN; bi++}
+    if(ramp>0){const u=1-ramp/rN; scale=rFrom+(rTarget-rFrom)*(0.5-0.5*Math.cos(Math.PI*u)); ramp--}
+    else scale=rTarget;
+    let e=env*scale;
+    if(k<aN)e*=0.5-0.5*Math.cos(Math.PI*k/aN);
+    const x=ph*TS, i0=x|0, fr=x-i0;
+    let s=(SINE[i0]+fr*(SINE[i0+1]-SINE[i0]))*v.amp*e;
+    ph+=inc; if(ph>=1)ph-=1;
+    if(orbit){y=alpha*s+(1-alpha)*y; s=lvl*y}
+    const o=start+k; L[o]+=lg*s; R[o]+=rg*s;
+    env*=dec;
+  }
+}
+
+function peakNorm(L,R){
+  let pk=0;
+  for(let i=0;i<L.length;i++){const a=Math.abs(L[i]);if(a>pk)pk=a;const b=Math.abs(R[i]);if(b>pk)pk=b}
+  if(pk<=0)return 0;
+  const g=PEAK_TARGET/pk;
+  for(let i=0;i<L.length;i++){L[i]*=g;R[i]*=g}
+  return pk;
+}
+
+/* ---- audio ---- */
+let ctx=null, src=null, playing=false, loopBuf=null, fullBuf=null;
+let SCHED=null, SCHED_DUR=0, SCHED_BASE=0;
+let mode="loop", playStart=0, startOffset=0, pausePos=0;
+let follow=true, nameMode=false, liveIdx=-1;
+function audio(){
+  if(!ctx){
+    const AC=window.AudioContext||window.webkitAudioContext;
+    /* ask for 48 kHz so an export matches render.py's output exactly;
+       some browsers refuse and hand back their own rate, which is fine */
+    try{ ctx=new AC({sampleRate:48000}) }catch(e){ ctx=new AC() }
+  }
+  return ctx;
+}
+
+function renderSlice(slots,cods,sr){
+  const durs=durations(cods,slots,P.slot,P.timing);
+  const {voices,total}=buildVoices(slots,durs);
+  let last=total;
+  for(const v of voices)last=Math.max(last,v.t0-v.tau*Math.log(TAIL_RATIO));
+  const n=Math.max(1,Math.ceil(last*sr)+Math.floor(sr*0.05));
+  const L=new Float32Array(n),R=new Float32Array(n);
+  for(const v of voices)renderVoice(v,sr,L,R,n);
+  peakNorm(L,R);
+  const sched=[];let acc2=0;
+  for(let i=0;i<slots.length;i++){sched.push({t:acc2,code:slots[i],codon:cods[i]});acc2+=durs[i]}
+  return {L,R,n,sounding:total,voices:voices.length,sched};
+}
+
+/* which slot is sounding at time t, by onset */
+function slotAt(sched,t){
+  let lo=0,hi=sched.length-1,res=-1;
+  while(lo<=hi){const m=(lo+hi)>>1; if(sched[m].t<=t){res=m;lo=m+1}else hi=m-1}
+  return res;
+}
+function labelOf(c){return nameMode?NAMES[c][1]:c}
+function setNow(idx,base){
+  const el=$("now");
+  if(!SCHED||idx<0||idx>=SCHED.length){
+    const n=NAMES[shown];
+    el.innerHTML=`residue <b>${nameMode?n[1]:shown}</b> · ${nameMode?shown+" · "+n[0]:n[0]+" · "+n[1]}`;
+    return;
+  }
+  const s=SCHED[idx], pos=(base||0)+idx+1;
+  if(s.code==="REST"){
+    el.innerHTML=`slot <b>${pos}</b> · <span class="rest">rest</span> · codon ${s.codon}`;
+  }else{
+    const n=NAMES[s.code];
+    el.innerHTML=`slot <b>${pos}</b> · <b>${nameMode?n[1]:s.code}</b> · ${nameMode?n[0]:n[1]} · codon ${s.codon}`;
+  }
+}
+
+function buildLoop(){
+  if(!SEQ.slots.length){setStatus("No codons in the sequence.");return}
+  const a=Math.min(P.off-1,Math.max(0,SEQ.slots.length-1));
+  const b=Math.min(SEQ.slots.length,a+P.win);
+  const slots=SEQ.slots.slice(a,b), cods=SEQ.cods.slice(a,b);
+  const sr=audio().sampleRate;
+  const t=performance.now();
+  const {L,R,n,sounding,voices,sched}=renderSlice(slots,cods,sr);
+  const buf=audio().createBuffer(2,n,sr);
+  buf.copyToChannel(L,0);buf.copyToChannel(R,1);
+  loopBuf=buf;
+  SCHED=sched; SCHED_DUR=n/sr; SCHED_BASE=a; liveIdx=-1;
+  setStatus(`Loop: residues ${a+1}–${b}, ${voices} partials, ${sounding.toFixed(2)} s of sequence, `
+    +`${(n/sr).toFixed(2)} s with tails. Built in ${Math.round(performance.now()-t)} ms.`);
+  if(playing&&mode==="loop")playFrom(0); else setTransport();
+}
+function stopSrc(){ if(src){src.onended=null;try{src.stop()}catch(e){} src.disconnect(); src=null} }
+function curBuf(){ return mode==="full"?fullBuf:loopBuf }
+function curDur(){ const b=curBuf(); return b?b.duration:0 }
+const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(Math.max(0,s)%60)).padStart(2,"0")}`;
+
+/* Web Audio has no pause: we stop the source and restart it at an offset. */
+function elapsed(){
+  if(!ctx||!playing)return pausePos;
+  return startOffset+(ctx.currentTime-playStart);
+}
+function position(){
+  let e=elapsed(), d=curDur();
+  if(mode==="loop"&&d>0)e=((e%d)+d)%d;
+  return Math.max(0,Math.min(e,d));
+}
+function playFrom(off){
+  const buf=curBuf(); if(!buf)return;
+  stopSrc();
+  startOffset=Math.max(0,Math.min(off||0,Math.max(0,buf.duration-0.02)));
+  src=audio().createBufferSource();
+  src.buffer=buf; src.loop=(mode==="loop"); src.connect(audio().destination);
+  if(mode==="full"){
+    src.onended=()=>{
+      playing=false; pausePos=0; startOffset=0; liveIdx=-1;
+      setNow(-1); renderMirror(-1); bar(0); setTransport();
+      setStatus("Finished. Press Play to hear it again, or turn a knob to go back to the loop.");
+    };
+  }
+  playStart=audio().currentTime;
+  src.start(0,startOffset);
+  playing=true; liveIdx=-1; setTransport();
+}
+function pausePlayback(){
+  if(!playing)return;
+  pausePos=position();
+  stopSrc(); playing=false; setTransport();
+}
+function setTransport(){
+  const b=$("play");
+  if(mode==="full")b.textContent=playing?"⏸ Pause":(pausePos>0.01?"▶ Resume":"▶ Play");
+  else b.textContent=playing?"■ Stop":"▶ Play loop";
+  $("renderFull").textContent=(mode==="full"&&fullBuf)?"Re-render sequence":"Render whole sequence";
+  const ex=$("exportBtn");
+  if(ex){
+    ex.disabled=!(fullBuf&&!rendering&&!exporting);
+    ex.title=!fullBuf?"Render the whole sequence first"
+      :dlState==="denied"?"Saving is switched off for this page — click to reopen the Permissions panel"
+      :dlState==="unavailable"?"This view cannot save files — click for the reason"
+      :dlState==="standalone"?"Download the rendered audio (zip: WAV + settings.txt)"
+      :"Save the rendered audio as a zip (WAV + settings.txt)";
+  }
+  updateClock();
+}
+function updateClock(){
+  const d=curDur();
+  $("clock").textContent=fmt(playing?position():pausePos)+" / "+fmt(d);
+  if(mode==="full"&&!rendering&&d>0)bar((playing?position():pausePos)/d);
+}
+/* move the playhead without changing play state */
+function seekTo(t){
+  const d=curDur(); if(!d||rendering)return;
+  pausePos=Math.max(0,Math.min(t,d));
+  if(playing)playFrom(pausePos);
+  else{
+    const i=SCHED?slotAt(SCHED,pausePos):-1;
+    liveIdx=i; setNow(i,SCHED_BASE); renderMirror(i>=0?SCHED_BASE+i:-1,true);
+    if(follow&&i>=0&&SCHED[i].code!=="REST"&&SCHED[i].code!==shown){shown=SCHED[i].code;markRow();drawSpec()}
+    setTransport();
+  }
+}
+
+/* ---- full render ---- */
+let rendering=false;
+function renderFull(){
+  if(rendering)return;
+  if(!SEQ.slots.length){setStatus("No codons in the sequence.");return}
+  rendering=true; stopSrc(); playing=false; pausePos=0; startOffset=0;
+  const sr=audio().sampleRate;
+  const durs=durations(SEQ.cods,SEQ.slots,P.slot,P.timing);
+  const {voices,total}=buildVoices(SEQ.slots,durs);
+  const fsched=[];let fa=0;
+  for(let i=0;i<SEQ.slots.length;i++){fsched.push({t:fa,code:SEQ.slots[i],codon:SEQ.cods[i]});fa+=durs[i]}
+  let last=total;
+  for(const v of voices)last=Math.max(last,v.t0-v.tau*Math.log(TAIL_RATIO));
+  const n=Math.ceil(last*sr)+Math.floor(sr*0.05);
+  const L=new Float32Array(n),R=new Float32Array(n);
+  let i=0;const CH=400;
+  setStatus(`Rendering ${voices.length} partials over ${(n/sr).toFixed(1)} s…`);
+  function step(){
+    const t=performance.now();
+    while(i<voices.length && performance.now()-t<24){
+      for(let k=0;k<CH&&i<voices.length;k++,i++)renderVoice(voices[i],sr,L,R,n);
+    }
+    bar(i/voices.length);
+    if(i<voices.length){setTimeout(step,0);return}   /* setTimeout, not rAF: an unpainted view never fires rAF */
+    peakNorm(L,R);
+    const buf=audio().createBuffer(2,n,sr);
+    buf.copyToChannel(L,0);buf.copyToChannel(R,1);
+    rendering=false;
+    fullBuf=buf; mode="full";
+    SCHED=fsched; SCHED_DUR=n/sr; SCHED_BASE=0; liveIdx=-1;
+    playFrom(0);
+    setStatus(`Whole sequence: ${fmt(total)} of sequence, ${(n/sr).toFixed(1)} s with tails, `
+      +`${voices.length} partials. Pause and resume freely; click the bar to scrub.`);
+  }
+  setTimeout(step,0);
+}
+
+/* ---- spectrum canvas ---- */
+let shown="G";
+function drawSpec(){
+  const cv=document.getElementById("spec"),g=cv.getContext("2d");
+  const W=cv.width,H=cv.height,PADL=46,PADR=10,PADT=12,PADB=30;
+  g.clearRect(0,0,W,H);
+  const css=getComputedStyle(document.documentElement);
+  const col=n=>css.getPropertyValue(n).trim();
+  const p=partials(shown);
+  const lo=20,hi=4200;
+  const X=cm=>PADL+(Math.log10(Math.max(cm,lo))-Math.log10(lo))/(Math.log10(hi)-Math.log10(lo))*(W-PADL-PADR);
+  const Y=a=>H-PADB-a*(H-PADT-PADB);
+  // desert band 1800-2800
+  g.fillStyle=col("--edge-hi"); g.globalAlpha=.55;
+  g.fillRect(X(1800),PADT,X(2800)-X(1800),H-PADT-PADB); g.globalAlpha=1;
+  // axes
+  g.strokeStyle=col("--edge");g.lineWidth=1;
+  g.beginPath();g.moveTo(PADL,H-PADB);g.lineTo(W-PADR,H-PADB);g.stroke();
+  g.fillStyle=col("--ink-3");g.font="10px "+col("--mono").split(",")[0].replace(/"/g,"");
+  for(const t of [50,100,200,400,800,1600,3200]){
+    const x=X(t);
+    g.strokeStyle=col("--edge");g.globalAlpha=.6;
+    g.beginPath();g.moveTo(x,PADT);g.lineTo(x,H-PADB);g.stroke();g.globalAlpha=1;
+    g.textAlign="center";g.fillText(String(t),x,H-PADB+13);
+    g.fillText(Math.round(toHz(t))+"Hz",x,H-PADB+25);
+  }
+  g.textAlign="left";g.fillText("cm⁻¹ / Hz",PADL-42,H-PADB+13);
+  g.fillText("amplitude = √(IR intensity)",PADL+4,PADT+10);
+  if(!p){g.fillStyle=col("--warn");g.fillText("no spectrum",PADL+10,PADT+20);return}
+  const stem=(x,y,c,w)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(x,H-PADB);g.lineTo(x,y);g.stroke()};
+  const rs=resScale(shown);
+  for(const m of p.rejected)stem(X(m[0]),Y(rs*partAmp(m[1],p.maxIr)),col("--reject"),1);
+  for(const m of p.shimmer)stem(X(m[0]),Y(rs*P.shimmer*partAmp(m[1],p.maxIr)),col("--cyan"),1.6);
+  for(const m of p.main)stem(X(m[0]),Y(rs*partAmp(m[1],p.maxIr)),col("--phos"),1.8);
+  // threshold line
+  const ty=Y(rs*partAmp(P.threshold,1));
+  g.strokeStyle=col("--phos-dim");g.setLineDash([3,3]);g.lineWidth=1;
+  g.beginPath();g.moveTo(PADL,ty);g.lineTo(W-PADR,ty);g.stroke();g.setLineDash([]);
+  g.fillStyle=col("--phos-dim");g.textAlign="right";
+  g.fillText("threshold",W-PADR-2,ty-3);
+  const f=fileFor(shown);
+  document.getElementById("prov").textContent =
+    `${NAMES[shown][1]} (${shown} · ${NAMES[shown][0]})${f!==shown?" ← "+f:""} · ${SPECTRA.residues[f].n} computed modes · `
+    +`${p.main.length} sounding + ${p.shimmer.length} shimmer · `
+    +`${SPECTRA.meta.method}, ${SPECTRA.meta.solvent}, scaled ${SPECTRA.meta.scaling}, ${SPECTRA.meta.capped}`;
+}
+
+/* ---- readouts ---- */
+const $=id=>document.getElementById(id);
+function setStatus(t){$("status").textContent=t}
+function bar(v){$("bar").style.width=(v*100).toFixed(1)+"%"}
+
+function refresh(){
+  const Q=Math.PI*P.cycles/LN1000;
+  const knee=P.t60max?P.cycles/P.t60max:0;
+  $("calib").innerHTML=`400 cm⁻¹ → <b>${toHz(400).toFixed(2)} Hz</b> &nbsp;·&nbsp; `
+    +`range <b>${toHz(400).toFixed(0)}–${toHz(4000).toFixed(0)} Hz</b> &nbsp;·&nbsp; Q <b>${Q.toFixed(0)}</b>`;
+
+  $("slotV").textContent=P.slot.toFixed(3)+" s";
+  $("slotN").textContent=`${(1/P.slot).toFixed(2)} residues/s · measured range 4.3–6.8 aa/s`;
+  $("cycV").textContent=P.cycles+" cyc";
+  $("cycN").textContent=`T₆₀ ${(P.cycles/1000).toFixed(2)} s at 1 kHz · Q ${Q.toFixed(0)} · ${(P.cycles/1191/P.slot).toFixed(1)} slots of overlap at the 1191 Hz centroid`;
+  $("t60V").textContent=P.t60max.toFixed(1)+" s";
+  $("t60N").textContent=`constant-Q above ${knee.toFixed(0)} Hz, constant lifetime below it`;
+  $("coupV").textContent=P.coupling.toFixed(2);
+  $("coupN").textContent=`i−1 ${(P.coupling).toFixed(3)} · i−4 ${(P.coupling*0.7).toFixed(3)} · i−3 ${(P.coupling*0.5).toFixed(3)} · ±${SYMP_CENTS} cents`;
+  $("thrV").textContent=(P.threshold*100).toFixed(1)+"%";
+  let tot=0,cnt=0;
+  for(const c of CANON){const p=partials(c);if(p){tot+=p.main.length;cnt++}}
+  const pg=partials("G"),pw=partials("W");
+  $("thrN").textContent=`mean ${(tot/Math.max(cnt,1)).toFixed(1)} partials · G ${pg?pg.main.length:"–"} → W ${pw?pw.main.length:"–"}`;
+  $("gamV").textContent="I^"+P.gamma.toFixed(2);
+  const dyndb=P.gamma<=0?0:20*P.gamma*Math.log10(1/P.threshold);
+  $("gamN").textContent=P.gamma===0?"every surviving partial equal — intensity ignored"
+    :`${dyndb.toFixed(0)} dB from the strongest partial to the threshold`
+      +(Math.abs(P.gamma-0.5)<1e-9?" · power ∝ absorbed power":"");
+  $("lvV").textContent=P.level==="equal"?"equal"
+    :`${(20*Math.log10(resScale("P"))).toFixed(1)} … +${(20*Math.log10(resScale("R"))).toFixed(1)} dB`;
+  $("shimV").textContent=P.shimmer.toFixed(2);
+  $("shimN").textContent=`X–H stretches above ${XH_CM1} cm⁻¹ → above ${toHz(XH_CM1).toFixed(0)} Hz`;
+  $("octV").textContent="2^"+P.oct;
+  $("octN").textContent=`400 cm⁻¹ lands at ${toHz(400).toFixed(1)} Hz`;
+  $("panV").textContent=P.pan+"°";
+  $("panN").textContent=P.pan===100?"α-helix: 3.6 residues per turn":`${(360/Math.max(P.pan,1)).toFixed(1)} residues per turn`;
+  $("winV").textContent=P.win+" res";
+  $("winN").textContent=`≈ ${(P.win*P.slot).toFixed(1)} s of sequence`;
+  $("offV").textContent=String(P.off);
+
+  const si=$("seqinfo");
+  if(!SEQ.slots.length){si.innerHTML='<span class="bad">No complete codon yet — paste, drop or open a sequence.</span>'}
+  else{
+    const rests=SEQ.slots.filter(s=>s==="REST").length;
+    const durs=durations(SEQ.cods,SEQ.slots,P.slot,P.timing);
+    const tt=durs.reduce((a,b)=>a+b,0);
+    si.innerHTML=`<span>bases <b>${SEQ.full.length}</b></span>`
+      +(SEQ.orf?`<span>ORF <b>${SEQ.orf[0]+1}–${SEQ.orf[1]}</b></span>`:`<span>frame <b>from base 1</b></span>`)
+      +`<span>slots <b>${SEQ.slots.length}</b></span><span>rests <b>${rests}</b></span>`
+      +`<span>length <b>${(tt/60|0)}:${String(Math.round(tt%60)).padStart(2,"0")}</b></span>`
+      +(SEQ.bad?`<span class="bad">non-ACGT <b>${SEQ.bad}</b></span>`:"")
+      +(SEQ.slots.length>2500?`<span class="bad">long — whole-sequence render will take a while</span>`:"");
+    $("off").max=Math.max(1,SEQ.slots.length);
+  }
+  cmdline(); drawSpec();
+}
+
+function cmdline(){
+  const f=[];
+  if(Math.abs(P.slot-DEFAULTS.slot)>1e-9)f.push(`--mean-slot-s ${P.slot.toFixed(3)}`);
+  if(P.timing!=="codon")f.push(`--timing ${P.timing}`);
+  if(P.set!=="neutral")f.push(`--residue-set ${P.set}`);
+  if(P.cycles!==DEFAULTS.cycles)f.push(`--decay-cycles ${P.cycles}`);
+  if(Math.abs(P.t60max-DEFAULTS.t60max)>1e-9)f.push(`--t60-max ${P.t60max}`);
+  if(Math.abs(P.coupling-DEFAULTS.coupling)>1e-9)f.push(`--coupling-gain ${P.coupling.toFixed(2)}`);
+  if(Math.abs(P.threshold-DEFAULTS.threshold)>1e-9)f.push(`--ir-threshold ${P.threshold.toFixed(3)}`);
+  if(Math.abs(P.shimmer-DEFAULTS.shimmer)>1e-9)f.push(`--shimmer-gain ${P.shimmer.toFixed(2)}`);
+  const extra=[];
+  if(P.oct!==DEFAULTS.oct)extra.push(`TRANSPOSITION 2^${P.oct}`);
+  if(P.pan!==DEFAULTS.pan)extra.push(`PAN_DEG_PER_RESIDUE ${P.pan}`);
+  if(Math.abs(P.gamma-DEFAULTS.gamma)>1e-9)extra.push(`amplitude exponent ${P.gamma.toFixed(2)} (synth.py: sqrt -> **gamma)`);
+  if(P.level!==DEFAULTS.level)extra.push(`per-residue level by total IR absorption`);
+  const seqName=(SEQ.name||"sequence.fasta").replace(/"/g,"");
+  const outName="renders/"+(seqName.replace(/\.[^.]*$/,"")||"dialled")+".wav";
+  let s='python render.py --sequence @"'+seqName+'"'
+    +(P.orf?" --orf":"")
+    +' \\\n  --spectra-dir spectra_gas'
+    +' \\\n  --out "'+outName+'"';
+  if(f.length)s+=" \\\n  "+f.join(" ");
+  if(extra.length)s+="\n\n# no CLI flag yet — edit molsoni/synth.py or units.py:\n# "+extra.join(", ");
+  $("cmd").textContent=s;
+}
+
+/* ---- export: 24-bit WAV inside a zip, with the settings beside it ---- */
+function wav24(buf){
+  const n=buf.length, sr=buf.sampleRate, nch=2;
+  const a=buf.getChannelData(0), b=buf.numberOfChannels>1?buf.getChannelData(1):a;
+  const dataSize=n*nch*3, out=new Uint8Array(44+dataSize), dv=new DataView(out.buffer);
+  const str=(o,s)=>{for(let i=0;i<s.length;i++)out[o+i]=s.charCodeAt(i)};
+  str(0,"RIFF");dv.setUint32(4,36+dataSize,true);str(8,"WAVE");
+  str(12,"fmt ");dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,nch,true);
+  dv.setUint32(24,sr,true);dv.setUint32(28,sr*nch*3,true);dv.setUint16(32,nch*3,true);
+  dv.setUint16(34,24,true);str(36,"data");dv.setUint32(40,dataSize,true);
+  let p=44;
+  for(let i=0;i<n;i++){
+    for(const chan of [a,b]){
+      let v=chan[i]; v=v<-1?-1:(v>1?1:v);
+      let s=Math.round(v*8388607); if(s<0)s+=16777216;
+      out[p++]=s&255; out[p++]=(s>>8)&255; out[p++]=(s>>16)&255;
+    }
+  }
+  return out;
+}
+const CRCT=(()=>{const t=new Uint32Array(256);
+  for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[i]=c>>>0}
+  return t})();
+function crc32(u8){let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=CRCT[(c^u8[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zip(files){            /* STORE only; audio does not compress usefully */
+  const enc=new TextEncoder(), parts=[], central=[];
+  const d=new Date();
+  const dosTime=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1);
+  const dosDate=((Math.max(1980,d.getFullYear())-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
+  let off=0;
+  for(const f of files){
+    const nm=enc.encode(f.name), crc=crc32(f.bytes), sz=f.bytes.length;
+    const lh=new Uint8Array(30+nm.length), lv=new DataView(lh.buffer);
+    lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);
+    lv.setUint16(10,dosTime,true);lv.setUint16(12,dosDate,true);
+    lv.setUint32(14,crc,true);lv.setUint32(18,sz,true);lv.setUint32(22,sz,true);
+    lv.setUint16(26,nm.length,true);lh.set(nm,30);
+    parts.push(lh,f.bytes);
+    const cd=new Uint8Array(46+nm.length), cv=new DataView(cd.buffer);
+    cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);
+    cv.setUint16(12,dosTime,true);cv.setUint16(14,dosDate,true);
+    cv.setUint32(16,crc,true);cv.setUint32(20,sz,true);cv.setUint32(24,sz,true);
+    cv.setUint16(28,nm.length,true);cv.setUint32(42,off,true);cd.set(nm,46);
+    central.push(cd);
+    off+=lh.length+sz;
+  }
+  let cdSize=0;for(const c of central)cdSize+=c.length;
+  const eo=new Uint8Array(22), ev=new DataView(eo.buffer);
+  ev.setUint32(0,0x06054b50,true);ev.setUint16(8,central.length,true);
+  ev.setUint16(10,central.length,true);ev.setUint32(12,cdSize,true);ev.setUint32(16,off,true);
+  return new Blob(parts.concat(central,[eo]),{type:"application/zip"});
+}
+function settingsText(dur){
+  const s=[];
+  s.push("molsoni — render settings");
+  s.push("generated "+new Date().toISOString());
+  s.push("");
+  s.push("AUDIO");
+  s.push(`  ${(fullBuf?fullBuf.sampleRate:0)} Hz, 24-bit, stereo, peak-normalised to -1 dBFS, no limiting`);
+  s.push(`  ${dur.toFixed(2)} s`);
+  if(fullBuf&&fullBuf.sampleRate!==48000)
+    s.push(`  NOTE: this browser would not give 48 kHz; render.py always does.`);
+  s.push("");
+  s.push("SEQUENCE");
+  s.push(`  bases ${SEQ.full.length}, slots ${SEQ.slots.length}, `
+        +`rests ${SEQ.slots.filter(x=>x==="REST").length}`);
+  s.push(`  frame ${SEQ.orf?("longest ORF, bases "+(SEQ.orf[0]+1)+"-"+SEQ.orf[1]):"from base 1"}`);
+  s.push("");
+  s.push("PARAMETERS");
+  for(const [k,v] of [["mean slot (s)",P.slot],["codon timing",P.timing],["residue set",P.set],
+    ["decay cycles",P.cycles],["T60 ceiling (s)",P.t60max],["sympathetic gain",P.coupling],
+    ["IR threshold",P.threshold],["amplitude exponent",P.gamma],["residue level",P.level],
+    ["shimmer gain",P.shimmer],["transposition","2^"+P.oct],
+    ["pan deg/residue",P.pan]])s.push(`  ${k.padEnd(22)}${v}`);
+  s.push(`  Q (above knee)        ${(Math.PI*P.cycles/LN1000).toFixed(0)}`);
+  s.push(`  clamp knee (Hz)       ${(P.cycles/P.t60max).toFixed(0)}`);
+  s.push("");
+  s.push("SPECTRA");
+  s.push(`  ${SPECTRA.meta.method} / ${SPECTRA.meta.solvent}, scaled ${SPECTRA.meta.scaling}`);
+  s.push(`  capped residue: ${SPECTRA.meta.capped}, ${SPECTRA.meta.engine}`);
+  s.push("");
+  s.push("EQUIVALENT OFFLINE COMMAND");
+  s.push($("cmd").textContent.split("\n").map(l=>"  "+l).join("\n"));
+  return s.join("\n")+"\n";
+}
+let downloadsCap=null, exporting=false, dlState="checking";
+/* yield to the browser WITHOUT requestAnimationFrame: a view the host is not
+   painting (a collapsed panel, a background tab) never fires rAF, so an
+   rAF-based yield hangs forever and the click looks like it did nothing. */
+const yieldUI=()=>new Promise(r=>setTimeout(r,20));
+async function getCap(name){
+  try{ return (window.claude&&window.claude.use) ? await window.claude.use(name) : null }
+  catch(e){ return null }
+}
+async function getDownloads(){
+  if(!downloadsCap)downloadsCap=await getCap("downloads");
+  return downloadsCap;
+}
+/* Inside the claude.ai viewer the frame blocks script-driven downloads, so a
+   file has to go through the mediated `downloads` capability. A standalone
+   copy of this file — your own domain, a local file — has no such sandbox and
+   no window.claude, so there the ordinary Blob + <a download> path works.
+   Detect which world we are in and use the route that exists. */
+const IN_ARTIFACT = !!(window.claude && window.claude.use);
+(async()=>{                                   /* read state; never prompt on load */
+  if(!IN_ARTIFACT){ dlState="standalone"; setTransport(); return }
+  const p=await getCap("permissions");
+  if(p){ try{ dlState=await p.state("downloads") }catch(e){ dlState="unavailable" } }
+  else dlState="unavailable";
+  await getDownloads();
+  if(downloadsCap&&dlState==="unavailable")dlState="granted";
+  setTransport();
+})();
+async function doExport(){
+  if(exporting)return;
+  if(!fullBuf){setStatus("Render the whole sequence first, then export.");return}
+  const btn=$("exportBtn"), was=btn.textContent;
+  exporting=true; setTransport();
+  try{
+    let dl=IN_ARTIFACT?await getDownloads():null;
+    if(IN_ARTIFACT&&!dl){
+      const p=await getCap("permissions");
+      let st="unavailable";
+      if(p){ try{ st=await p.state("downloads") }catch(e){} }
+      if(st==="prompt"&&p){
+        setStatus("Asking for permission to save files…");
+        try{ await p.request(["downloads"]) }catch(e){}
+        dl=await getDownloads();
+      }
+      if(!dl&&st==="denied"&&p){
+        setStatus("Saving is switched off for this page — opening the Permissions panel.");
+        try{ await p.manage(); dl=await getDownloads() }catch(e){}
+      }
+      if(!dl){
+        dlState=st;
+        setStatus(`This view cannot save files (${st}). Open the artifact on claude.ai while signed in, `
+          +`or use the render.py command below to produce the file offline.`);
+        return;
+      }
+    }
+    btn.textContent="Encoding…"; setStatus("Encoding 24-bit WAV…");
+    await yieldUI();
+    const stamp=new Date().toISOString().slice(0,16).replace(/[:T]/g,"").replace(/-/g,"");
+    const base="molsoni_"+stamp;
+    const bytes=wav24(fullBuf);
+    btn.textContent="Packaging…";
+    setStatus(`Packaging ${(bytes.length/1048576).toFixed(1)} MB…`);
+    await yieldUI();
+    const blob=zip([{name:base+".wav",bytes},
+                    {name:"settings.txt",bytes:new TextEncoder().encode(settingsText(fullBuf.duration))}]);
+    btn.textContent="Saving…";
+    if(dl){
+      setStatus(`Offering ${base}.zip — ${(blob.size/1048576).toFixed(1)} MB. Confirm the save if asked.`);
+      const res=await dl.save({filename:base+".zip",data:blob});
+      setStatus((res&&res.status==="delivered")
+        ? `Sent ${base}.zip to the destination you chose.`
+        : `Saved ${base}.zip — the WAV is inside, with settings.txt beside it.`);
+    }else{
+      /* standalone: ordinary browser download, no platform involved */
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement("a");
+      a.href=url; a.download=base+".zip"; a.style.display="none";
+      document.body.appendChild(a); a.click();
+      setTimeout(()=>{URL.revokeObjectURL(url); a.remove()},8000);
+      setStatus(`Downloading ${base}.zip — ${(blob.size/1048576).toFixed(1)} MB, `
+        +`WAV inside with settings.txt beside it.`);
+    }
+  }catch(err){
+    const code=(err&&err.code)||"unavailable";
+    setStatus(
+      code==="declined"?"Export cancelled."
+      :code==="rejected_extension"?"The platform refused the .zip extension here."
+      :code==="too_large"?"That render is too large to save from a browser — render it offline instead."
+      :code==="rate_limited"?"Too many save prompts just now. Wait a few seconds and try again."
+      :code==="host_unavailable"?"This app cannot write files. Open the artifact in a browser to export."
+      :code==="bad_request"?"Export bug — the file or filename was rejected. Tell me and I will fix it."
+      :`Export failed (${code}): ${(err&&err.message)||"no detail"}`);
+  }finally{ exporting=false; btn.textContent=was; setTransport(); }
+}
+
+/* ---- what each control actually is ---- */
+const EXPLAIN={
+slot:`<p><b>The physical thing.</b> How fast a ribosome adds amino acids to a growing protein chain. Measured in living tissue by ribosome profiling: mouse liver <em>6.8/s</em>, kidney <em>5.0/s</em>, skeletal muscle <em>4.3/s</em>. Liver falls to 5.5/s between 3 and 18 months of age.</p>
+<p><b>The decision.</b> One residue is one note, so the elongation rate <em>is</em> the tempo — nothing is scaled to make it musical. The default 0.200 s is the kidney rate and sits mid-range. An earlier default of 0.25 s was 4.0/s, slower than any tissue measured.</p>`,
+timing:`<p><b>The physical thing.</b> Synonymous codons do not decode at the same speed. Codon usage and tRNA abundance co-evolved, so a rare codon stalls the ribosome. Usage frequency stands in for decoding rate here — Kazusa's human table, 93,487 coding sequences.</p>
+<p><b>The decision.</b> Duration runs as 1/usage, clamped to between 0.5× and 2.5× the mean, then rescaled so the sounding slots average your elongation rate. This is the only place where information destroyed by translation survives: two codons for the same amino acid give the same timbre and a different length. Uniform throws it away.</p>`,
+set:`<p><b>The physical thing.</b> At pH 7.4, aspartate, glutamate, lysine and arginine carry a charge. These spectra were computed in gas phase, with no solvent to screen it, so the charged side chain produces one mode of enormous infrared intensity — lysine peaks at <em>2049 km/mol</em> against a typical 300 — and the deprotonated carboxylates drag the backbone N–H out of position by hydrogen-bonding to it.</p>
+<p><b>The decision.</b> Render those four from neutral variants computed separately. Neither set is faked; it is a choice of which calculation to believe, and in gas phase the neutral one behaves. "As computed" gives you the charged files for comparison.</p>`,
+cyc:`<p><b>The physical thing.</b> How long a partial rings, counted in its own cycles, so T₆₀ = cycles ÷ frequency. Fixing the cycle count is the same as fixing <em>Q</em>, the resonator quality factor: Q = π × cycles ÷ ln(1000). At 1500 that is Q = 682 — metallophone territory, between wood at about 100 and a tuning fork at 10⁴. Constant Q is how real resonant solids behave, because material loss is roughly frequency-independent, and it is why a bell's high partials die sooner than its low ones.</p>
+<p><b>The decision.</b> 1500 cycles puts T₆₀ at 1.5 s at 1 kHz, chosen because the energy-weighted centroid of a real render measured <em>1191 Hz</em>. The earlier default of 525 referenced 350 Hz, which left T₆₀ at 0.44 s where the energy actually was — under two notes of overlap, and it sounded gappy.</p>`,
+t60:`<p><b>The physical thing.</b> Real molecular vibrational lifetimes are 1–10 picoseconds and do <em>not</em> scale as 1/f. That scaling is a property of macroscopic resonators, not molecules. So pure constant-Q is wrong at the bottom: left alone it gives a 26 Hz partial a 58-second ring.</p>
+<p><b>The decision.</b> Clamp it. Above the knee — cycles ÷ ceiling, 375 Hz at the defaults — the law stays constant-Q and bell-like. Below the knee T₆₀ is constant, which is closer to constant-lifetime and heavily damps the floppy skeletal torsions, which is what they are. Measured caveat: the clamp does not remove low-frequency energy, it changes how long it lasts.</p>`,
+coup:`<p><b>The physical thing.</b> A guitar string rings without being plucked when a sounding note matches one of its modes; the energy crosses through the bridge, so the sympathetic note is far quieter than a struck one. In a protein the effect is real — adjacent peptide groups couple vibrationally, which is why the amide I band shifts depending on whether a residue sits in a helix or a sheet.</p>
+<p><b>The decision.</b> When a residue sounds, still-ringing partials from residues <em>i−1, i−3 and i−4</em> within ±35 cents get their envelope boosted rather than restarted. Those offsets are α-helix geometry: residue i sits against i−3 and i−4, and i−4 is its hydrogen-bond partner. The ±35 cents is computational uncertainty — scaled DFT frequencies are good to about 2%, so anything closer cannot honestly be told apart. The gain is 0.10, about −20 dB, because resonance is quiet; at 1.0 you are striking the partial a second time, not letting it ring.</p>`,
+thr:`<p><b>The physical thing.</b> Infrared intensity is ∂μ/∂Q — how far the molecule's dipole moment shifts as it moves along that mode. It sets how strongly the mode absorbs light, and within one molecule it spans orders of magnitude.</p>
+<p><b>The decision.</b> Keep every mode at or above 3% of that residue's own strongest, so the physics picks the partials instead of a fixed count. A cap of 15 was tried and removed: it bound on 21 of 24 residues and flattened a real contrast — glycine has <em>29</em> modes below 2800 cm⁻¹ and tryptophan <em>73</em>, and that difference is audible density.</p>`,
+gamma:`<p><b>The physical thing.</b> Nothing, on its own — this is the exponent linking a mode's infrared intensity to how loud its partial is: amplitude ∝ I<sup>γ</sup>. What it controls is the balance <em>between</em> partials inside one note, which is what timbre is. A sound's character is almost entirely the relative levels of its partials, so this knob changes the instrument rather than the volume.</p>
+<p><b>The decision.</b> γ = 0.5 is the one value with a clean justification: infrared intensity measures absorbed power, acoustic power goes as amplitude², so at 0.5 the sound power of each partial is proportional to the power the molecule actually absorbs there. The spectrum's dynamic range survives exactly. At the default that is about <em>15 dB</em> from the strongest partial down to the threshold.</p>
+<p>Away from 0.5 you are composing, not measuring. γ = 0 makes every surviving partial equal and throws intensity away entirely, leaving pure mode geometry — flat, organ-like, and it makes the dense residues much denser. γ = 1 stretches the range to about 30 dB, so the two or three strongest modes dominate and the sound gets purer and more focused. Turning this is not the same as turning it up: a global gain is undone by the peak normalisation on the way out.</p>`,
+level:`<p><b>The physical thing.</b> Residues do not absorb equal amounts of infrared. Summed over all its modes, arginine takes in about <em>3662 km/mol</em> and proline <em>1666</em>, because arginine is bigger and carries more strongly absorbing groups. That is a real difference between the molecules, not an artefact.</p>
+<p><b>The decision.</b> By default it is discarded: each residue is normalised so its own loudest partial sits at 1.0, which means no residue is intrinsically louder than another and the sequence varies in colour only. "By absorption" scales each residue by √(its total I ÷ the library mean), so acoustic power tracks absorbed power across residues as well as within them.</p>
+<p>Expect a subtle effect. Measured across the twenty, the whole spread is only <em>3.4 dB</em> — proline −1.5 dB, arginine +1.9 dB. It adds a dynamic contour that tracks residue size, and it is part of why a single amino acid substitution is so hard to hear: the level channel barely moves between residues either.</p>`,
+shim:`<p><b>The physical thing.</b> X–H stretches — C–H, N–H, O–H — sit at 2800–3600 cm⁻¹, isolated at the top of the vibrational range. Below them, 1800–2800 cm⁻¹ is nearly empty, because only triple bonds live there and these residues have none. That gap is real chemistry, and you can see it as the grey band in the spectrum.</p>
+<p><b>The decision.</b> Route those modes to a quieter layer of their own rather than mixing them into the body. After transposition they land above 2443 Hz, where a dozen near-equal partials would be an unbroken hiss. The original 0.15 made them 0.1% of total energy — inaudible; 0.5 brings them to about 1%.</p>`,
+oct:`<p><b>The physical thing.</b> Nothing in this instrument is scaled except by this one number. A 400 cm⁻¹ vibration is 1.199 × 10¹³ Hz, roughly 35 octaves above anything you can hear.</p>
+<p><b>The decision.</b> Divide every frequency by 2³⁵. Because it is a power of two it is a transposition by whole octaves, so every interval between partials survives exactly — the chord the molecule makes is the chord you hear, moved. 400 cm⁻¹ lands on <em>349.0 Hz</em> against F4 at 349.23, within a cent, which is luck rather than design. The whole vibrational range is a 10:1 span, so the piece occupies 3.3 octaves from F4 to A7 and no setting widens that.</p>`,
+pan:`<p><b>The physical thing.</b> An α-helix turns <em>100° per residue</em> — 3.6 residues per turn — with side chains pointing outward around the backbone axis. One DNA codon spans about 103° of the double helix, close enough to be a coincidence worth using.</p>
+<p><b>The decision.</b> Pan each residue 100° further around the listener: sin θ for left-right, cos θ for front-back as level plus a gentle low-pass, since stereo cannot place front against back on its own. Backbone-dominated partials stay centred and side-chain partials orbit — and which is which comes from the computed eigenvectors, not a guess.</p>`
+};
+function buildExplainers(){
+  document.querySelectorAll(".knob[data-ex]").forEach(k=>{
+    const key=k.getAttribute("data-ex"), lab=k.querySelector("label");
+    if(!lab||!EXPLAIN[key])return;
+    const wrap=document.createElement("div"); wrap.className="labwrap";
+    lab.parentNode.insertBefore(wrap,lab); wrap.appendChild(lab);
+    const btn=document.createElement("button");
+    btn.className="exbtn"; btn.type="button"; btn.textContent="?";
+    btn.setAttribute("aria-expanded","false");
+    btn.setAttribute("aria-label","What this control is");
+    wrap.appendChild(btn);
+    const panel=document.createElement("div");
+    panel.className="explain"; panel.hidden=true; panel.innerHTML=EXPLAIN[key];
+    k.appendChild(panel);
+    btn.addEventListener("click",()=>{
+      panel.hidden=!panel.hidden;
+      btn.classList.toggle("on",!panel.hidden);
+      btn.setAttribute("aria-expanded",String(!panel.hidden));
+    });
+  });
+}
+
+/* ---- wiring ---- */
+let deb=null;
+function changed(rebuild){
+  parseSeq(); autoGrow(); refresh();
+  if(rebuild!==false&&mode==="full"){
+    stopSrc(); playing=false; mode="loop"; fullBuf=null; pausePos=0; startOffset=0; bar(0);
+    setStatus("Settings changed — back to the audition loop. Render the whole sequence again when it sounds right.");
+  }
+  if(!playing)renderMirror(-1);
+  if(rebuild!==false){clearTimeout(deb);deb=setTimeout(buildLoop,160)}
+}
+function slider(id,key,fmt){
+  const el=$(id);
+  el.value=P[key];
+  el.addEventListener("input",()=>{P[key]=(key==="cycles"||key==="pan"||key==="win"||key==="off"||key==="oct")?parseInt(el.value,10):parseFloat(el.value);
+    if(key==="slot")document.querySelectorAll(".tis").forEach(b=>b.classList.toggle("on",Math.abs(parseFloat(b.dataset.s)-P.slot)<1e-9));
+    changed()});
+}
+["slot","cyc","t60","coup","thr","shim","oct","pan","win","off"].forEach((id,i)=>{});
+slider("slot","slot");slider("cyc","cycles");slider("t60","t60max");slider("coup","coupling");
+slider("thr","threshold");slider("gam","gamma");slider("shim","shimmer");slider("oct","oct");slider("pan","pan");
+slider("win","win");slider("off","off");
+
+document.querySelectorAll(".tis").forEach(b=>b.addEventListener("click",()=>{
+  P.slot=parseFloat(b.dataset.s);$("slot").value=P.slot;
+  document.querySelectorAll(".tis").forEach(x=>x.classList.toggle("on",x===b));changed()}));
+function pair(aId,bId,fn){
+  $(aId).addEventListener("click",()=>{$(aId).classList.add("on");$(bId).classList.remove("on");fn(true);changed()});
+  $(bId).addEventListener("click",()=>{$(bId).classList.add("on");$(aId).classList.remove("on");fn(false);changed()});
+}
+pair("tCodon","tFixed",v=>P.timing=v?"codon":"fixed");
+pair("rNeut","rChar",v=>{P.set=v?"neutral":"charged";_scaleSet=null});
+pair("lvEq","lvAbs",v=>P.level=v?"equal":"absorption");
+pair("orfOn","orfOff",v=>P.orf=v);
+
+$("seq").addEventListener("input",()=>changed());
+$("seq").addEventListener("scroll",()=>{$("seqwrap").scrollTop=$("seq").scrollTop});
+$("loadFaah").addEventListener("click",()=>{
+  seqName="FAAH_NM_001441.3.fasta";
+  $("seq").value=FAAH_CDS;changed();
+  setStatus("Sample loaded: human FAAH coding sequence, NM_001441.3, 579 residues.");
+});
+$("clearSeq").addEventListener("click",()=>{
+  seqName="sequence.fasta";
+  $("seq").value="";changed();stopSrc();playing=false;$("play").textContent="▶ Play loop";
+  setStatus("Cleared. Paste a sequence, drop a file on the box, or open one.");
+});
+
+function loadFile(f){
+  if(!f)return;
+  if(f.size>4e6){
+    setStatus(`${f.name} is ${(f.size/1e6).toFixed(1)} MB. Too big to dial in the browser — trim it, or render it offline with render.py.`);
+    return;
+  }
+  const r=new FileReader();
+  r.onload=()=>{
+    seqName=f.name;
+    $("seq").value=String(r.result||"");
+    changed();
+    setStatus(`Loaded ${f.name} — ${(f.size/1024).toFixed(0)} KB, ${SEQ.full.length} bases, ${SEQ.slots.length} slots.`);
+  };
+  r.onerror=()=>setStatus(`Could not read ${f.name}.`);
+  r.readAsText(f);
+}
+$("pickFile").addEventListener("click",()=>$("file").click());
+$("file").addEventListener("change",e=>{loadFile(e.target.files&&e.target.files[0]);e.target.value=""});
+const sw=$("seqwrap");
+["dragenter","dragover"].forEach(t=>sw.addEventListener(t,e=>{e.preventDefault();sw.classList.add("drop")}));
+["dragleave","dragend"].forEach(t=>sw.addEventListener(t,()=>sw.classList.remove("drop")));
+sw.addEventListener("drop",e=>{
+  e.preventDefault();sw.classList.remove("drop");
+  loadFile(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0]);
+});
+$("play").addEventListener("click",()=>{
+  if(playing){
+    if(mode==="full"){pausePlayback();return}
+    stopSrc();playing=false;liveIdx=-1;setNow(-1);renderMirror(-1);setTransport();return;
+  }
+  if(mode==="loop"&&!loopBuf)buildLoop();
+  playFrom(mode==="full"?pausePos:0);
+});
+$("renderFull").addEventListener("click",renderFull);
+$("meter").addEventListener("click",e=>{
+  const d=curDur(); if(!d||rendering)return;
+  const r=e.currentTarget.getBoundingClientRect();
+  seekTo(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*d);
+});
+$("meter").addEventListener("keydown",e=>{
+  const d=curDur(); if(!d||rendering)return;
+  const step=e.shiftKey?10:2;
+  if(e.key==="ArrowRight"){e.preventDefault();seekTo(position()+step)}
+  else if(e.key==="ArrowLeft"){e.preventDefault();seekTo(position()-step)}
+  else if(e.key==="Home"){e.preventDefault();seekTo(0)}
+});
+$("reset").addEventListener("click",()=>{
+  P=Object.assign({},DEFAULTS);
+  for(const [id,k] of [["slot","slot"],["cyc","cycles"],["t60","t60max"],["coup","coupling"],
+    ["thr","threshold"],["gam","gamma"],["shim","shimmer"],["oct","oct"],["pan","pan"],["win","win"],["off","off"]])$(id).value=P[k];
+  $("tCodon").classList.add("on");$("tFixed").classList.remove("on");
+  $("rNeut").classList.add("on");$("rChar").classList.remove("on");
+  $("lvEq").classList.add("on");$("lvAbs").classList.remove("on");_scaleSet=null;
+  $("orfOn").classList.add("on");$("orfOff").classList.remove("on");
+  document.querySelectorAll(".tis").forEach(b=>b.classList.toggle("on",b.dataset.s==="0.200"));
+  changed();
+});
+$("copyCmd").addEventListener("click",async()=>{
+  const t=$("cmd").textContent;
+  try{await navigator.clipboard.writeText(t);$("copyNote").textContent="Copied."}
+  catch(e){
+    const r=document.createRange();r.selectNodeContents($("cmd"));
+    const s=getSelection();s.removeAllRanges();s.addRange(r);
+    $("copyNote").textContent="Select-all done — press ⌘/Ctrl+C.";
+  }
+  setTimeout(()=>{$("copyNote").textContent="Dial here, render the long one with render.py."},2600);
+});
+
+const rr=$("resrow");
+function markRow(){[...rr.children].forEach((x,i)=>x.classList.toggle("on",CANON[i]===shown))}
+function buildResRow(){
+  rr.innerHTML="";
+  rr.className="resrow"+(nameMode?" names":"");
+  for(const c of CANON){
+    const b=document.createElement("button");
+    b.textContent=nameMode?NAMES[c][1]:c;
+    b.title=`${c} · ${NAMES[c][0]} · ${NAMES[c][1]}`;
+    b.className=c===shown?"on":"";
+    b.addEventListener("click",()=>{
+      shown=c; follow=false; $("followBtn").classList.remove("on");
+      markRow(); drawSpec(); liveIdx=-1; setNow(-1);
+    });
+    rr.appendChild(b);
+  }
+}
+function setLabels(names){
+  nameMode=names;
+  $("labName").classList.toggle("on",names);
+  $("labCode").classList.toggle("on",!names);
+  buildResRow(); drawSpec(); setNow(liveIdx,SCHED_BASE);
+}
+$("labCode").addEventListener("click",()=>setLabels(false));
+$("labName").addEventListener("click",()=>setLabels(true));
+$("followBtn").addEventListener("click",()=>{
+  follow=!follow; $("followBtn").classList.toggle("on",follow);
+});
+
+/* follow the playhead: which residue is sounding right now */
+function tick(){
+  if(playing&&ctx){
+    const el=position();
+    if(SCHED&&SCHED.length){
+      const i=slotAt(SCHED,el);
+      if(i!==liveIdx){
+        liveIdx=i; setNow(i,SCHED_BASE); renderMirror(i>=0?SCHED_BASE+i:-1,true);
+        if(follow&&i>=0&&SCHED[i].code!=="REST"&&SCHED[i].code!==shown){
+          shown=SCHED[i].code; markRow(); drawSpec();
+        }
+      }
+    }
+    updateClock();
+  }
+  requestAnimationFrame(tick);
+}
+
+$("exportBtn").addEventListener("click",doExport);
+buildExplainers();
+buildResRow();
+seqName="FAAH_NM_001441.3.fasta";
+$("seq").value=FAAH_CDS;
+changed(false);
+setNow(-1);
+setStatus("Sample loaded: human FAAH, 579 residues. Paste, drop or open your own sequence any time.");
+requestAnimationFrame(tick);
+</script>
